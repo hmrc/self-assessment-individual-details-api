@@ -16,6 +16,7 @@
 
 package api.services
 
+import api.config.AppConfig
 import api.connectors.CheckAgentClientRelationshipConnector
 import api.models.errors.*
 import api.utils.Logging
@@ -30,21 +31,17 @@ import javax.inject.{Inject, Singleton}
 import scala.concurrent.{ExecutionContext, Future}
 
 @Singleton
-class NinoAuthService @Inject() (val connector: CheckAgentClientRelationshipConnector,
-                                 val authorisationConnector: AuthConnector,
-                                 val enrolmentsAuthService: EnrolmentsAuthService)
-    extends Logging {
+class NinoAuthService @Inject() (val authConnector: AuthConnector, connector: CheckAgentClientRelationshipConnector, appConfig: AppConfig)
+    extends AuthorisedFunctions
+    with Logging {
 
-  private val authFunction: AuthorisedFunctions = new AuthorisedFunctions {
-    override def authConnector: AuthConnector = authorisationConnector
-  }
+  private lazy val authorisationEnabled: Boolean = appConfig.confidenceLevelConfig.authValidationEnabled
 
-  def checkAuthorisedNino(userNino: String)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[MtdError] = {
-    authFunction
-      .authorised(EnrolmentsAuthService.additionalNinoAuthorisationPredicate)
+  def checkAuthorisedNino(userNino: String)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[MtdError] =
+    authorised(EnrolmentsAuthService.additionalNinoAuthorisationPredicate(authorisationEnabled))
       .retrieve(affinityGroup and authorisedEnrolments and nino) {
-        case Some(Individual | Organisation) ~ _ ~ Some(nino) =>
-          if (nino == userNino) {
+        case Some(Individual | Organisation) ~ _ ~ maybeAuthNino =>
+          if (maybeAuthNino.contains(userNino)) {
             Future.successful(ClientNotEnrolledError)
           } else {
             Future.successful(ClientOrAgentNotAuthorisedError)
@@ -52,6 +49,7 @@ class NinoAuthService @Inject() (val connector: CheckAgentClientRelationshipConn
         case Some(Agent) ~ enrolments ~ _ =>
           determineAgentClientRelationship(enrolments, userNino)
         case _ ~ _ ~ _ =>
+          logger.warn(s"[NinoAuthService][checkAuthorisedNino] Invalid AffinityGroup.")
           Future.successful(ClientOrAgentNotAuthorisedError)
       }
       .recoverWith {
@@ -61,26 +59,23 @@ class NinoAuthService @Inject() (val connector: CheckAgentClientRelationshipConn
           logger.warn(s"[NinoAuthService][checkAuthorisedNino] An unexpected error occurred: $error")
           Future.successful(InternalError)
       }
-  }
 
   private def determineAgentClientRelationship(enrolments: Enrolments, userNino: String)(implicit
       hc: HeaderCarrier,
       ec: ExecutionContext): Future[MtdError] = {
-    enrolments
-      .getEnrolment("HMRC-AS-AGENT")
-      .flatMap(_.getIdentifier("AgentReferenceNumber"))
-      .map(_.value) match {
+    EnrolmentsAuthService.extractArn(enrolments) match {
       case Some(arn) =>
         connector.getAgentClientRelationship(arn, userNino).map {
           _.status match {
-            case OK => ClientNotEnrolledError
-            case status if status == NOT_FOUND =>
-              ClientOrAgentNotAuthorisedError
-            case _ =>
+            case OK        => ClientNotEnrolledError
+            case NOT_FOUND => ClientOrAgentNotAuthorisedError
+            case status =>
+              logger.warn(s"[NinoAuthService][determineAgentClientRelationship] Unexpected status code from agent-client-relationships: $status")
               InternalError
           }
         }
       case None =>
+        logger.warn("[NinoAuthService][determineAgentClientRelationship] No AgentReferenceNumber defined on agent enrolment.")
         Future.successful(ClientOrAgentNotAuthorisedError)
 
     }

@@ -16,15 +16,14 @@
 
 package api.auth
 
-import api.models.errors.{ClientOrAgentNotAuthorisedError, InternalError}
-import api.services.{AuditStub, AuthStub, DownstreamStub, MtdIdLookupStub}
+import api.models.errors.{ClientNotEnrolledError, ClientOrAgentNotAuthorisedError, InternalError}
+import api.services.*
 import api.support.IntegrationBaseSpec
 import com.github.tomakehurst.wiremock.stubbing.StubMapping
-import play.api.http.HeaderNames.ACCEPT
 import play.api.libs.json.JsValue
 import play.api.libs.ws.DefaultBodyReadables.readableAsString
 import play.api.libs.ws.{WSRequest, WSResponse}
-import play.api.test.Helpers.{AUTHORIZATION, FORBIDDEN, INTERNAL_SERVER_ERROR, OK}
+import play.api.test.Helpers.*
 
 abstract class AuthMainAgentsOnlyISpec extends IntegrationBaseSpec {
 
@@ -156,6 +155,63 @@ abstract class AuthMainAgentsOnlyISpec extends IntegrationBaseSpec {
         val response: WSResponse = sendMtdRequest(request())
         response.status shouldBe FORBIDDEN
         response.body should include(ClientOrAgentNotAuthorisedError.message)
+      }
+    }
+
+    "MTD ID lookup fails with a 422" should {
+
+      "return a 403 CLIENT_NOT_ENROLLED" when {
+        "the client's NINO matches the authenticated NINO" in new Test {
+          override def setupStubs(): StubMapping = {
+            AuditStub.audit()
+            MtdIdLookupStub.error(nino, UNPROCESSABLE_ENTITY)
+            AuthStub.authorisedForAdditionalNinoCheckWithIndividual(nino)
+          }
+
+          val response: WSResponse = sendMtdRequest(request())
+          response.status shouldBe FORBIDDEN
+          response.body should include(ClientNotEnrolledError.message)
+        }
+
+        "agent has an active relationship with the client" in new Test {
+          override def setupStubs(): StubMapping = {
+            AuditStub.audit()
+            MtdIdLookupStub.error(nino, UNPROCESSABLE_ENTITY)
+            AuthStub.authorisedForAdditionalNinoCheckWithAgent()
+            AgentClientRelationshipsStub.relationshipExists(nino)
+          }
+
+          val response: WSResponse = sendMtdRequest(request())
+          response.status shouldBe FORBIDDEN
+          response.body should include(ClientNotEnrolledError.message)
+        }
+      }
+
+      "return a 403 CLIENT_OR_AGENT_NOT_AUTHORISED" when {
+        "the client's NINO does not match the authenticated NINO" in new Test {
+          override def setupStubs(): StubMapping = {
+            AuditStub.audit()
+            MtdIdLookupStub.error(nino, UNPROCESSABLE_ENTITY)
+            AuthStub.authorisedForAdditionalNinoCheckWithIndividual("BB123456B")
+          }
+
+          val response: WSResponse = sendMtdRequest(request())
+          response.status shouldBe FORBIDDEN
+          response.body should include(ClientOrAgentNotAuthorisedError.message)
+        }
+
+        "agent has no relationship with the client" in new Test {
+          override def setupStubs(): StubMapping = {
+            AuditStub.audit()
+            MtdIdLookupStub.error(nino, UNPROCESSABLE_ENTITY)
+            AuthStub.authorisedForAdditionalNinoCheckWithAgent()
+            AgentClientRelationshipsStub.relationshipNotFound(nino)
+          }
+
+          val response: WSResponse = sendMtdRequest(request())
+          response.status shouldBe FORBIDDEN
+          response.body should include(ClientOrAgentNotAuthorisedError.message)
+        }
       }
     }
   }

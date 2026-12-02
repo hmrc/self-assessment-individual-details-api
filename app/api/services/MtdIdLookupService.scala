@@ -44,7 +44,7 @@ class MtdIdLookupService @Inject() (val connector: MtdIdLookupConnector, appConf
             case FORBIDDEN    => Future.successful(Left(ClientOrAgentNotAuthorisedError))
             case UNAUTHORIZED => Future.successful(Left(InvalidBearerTokenError))
             case UNPROCESSABLE_ENTITY =>
-              if (appConfig.featureSwitchConfig.get[Boolean]("additional-nino-validation")) {
+              if (appConfig.additionalNinoValidationEnabled) {
                 ninoAuthService.checkAuthorisedNino(nino).map(Left(_))
               } else {
                 Future.successful(Left(ClientNotEnrolledError))

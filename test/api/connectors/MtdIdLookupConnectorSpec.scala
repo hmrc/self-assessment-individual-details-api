@@ -19,7 +19,6 @@ package api.connectors
 import api.config.MockAppConfig
 import api.connectors.MtdIdLookupConnector.Outcome
 import api.mocks.MockHttpClient
-import play.api.Configuration
 import uk.gov.hmrc.http.StringContextOps
 
 import scala.concurrent.Future
@@ -37,7 +36,7 @@ class MtdIdLookupConnectorSpec extends ConnectorSpec {
     )
 
     MockedAppConfig.mtdIdBaseUrl returns baseUrl
-    MockedAppConfig.featureSwitchConfig returns Configuration.from(Map("additional-nino-validation" -> "true"))
+    MockedAppConfig.additionalNinoValidationEnabled returns true
   }
 
   "getMtdId" should {

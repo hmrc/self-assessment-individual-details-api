@@ -16,50 +16,40 @@
 
 package api.connectors
 
-import api.config.AppConfig
+import api.config.MockAppConfig
 import api.mocks.MockHttpClient
 import play.api.http.Status.OK
-import play.api.Configuration
 import uk.gov.hmrc.http.{HttpResponse, StringContextOps}
-import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 
 import scala.concurrent.Future
 
 class CheckAgentClientRelationshipConnectorSpec extends ConnectorSpec {
 
-  private val arn  = "TARN1234567"
-  private val nino = "AA123456A"
+  private val arn: String  = "TARN1234567"
+  private val nino: String = "AA123456A"
 
-  class Test extends MockHttpClient {
+  trait Test extends MockHttpClient with MockAppConfig {
 
-    private val configuration = Configuration(
-      "microservice.services.agent-client-relationships.host" -> "test-host",
-      "microservice.services.agent-client-relationships.port" -> 1234
-    )
-
-    private val servicesConfig = new ServicesConfig(configuration)
-    private val appConfig      = new AppConfig(servicesConfig, configuration)
-    val relationshipBaseUrl    = servicesConfig.baseUrl("agent-client-relationships")
-
-    val connector = new CheckAgentClientRelationshipConnector(
+    val connector: CheckAgentClientRelationshipConnector = new CheckAgentClientRelationshipConnector(
       http = mockHttpClient,
-      appConfig = appConfig
+      appConfig = mockAppConfig
     )
 
+    MockedAppConfig.agentClientRelationshipsBaseUrl.returns(baseUrl)
   }
 
   "getAgentClientRelationship" should {
     "return the response from the agent client relationships service" in new Test {
-      val response = HttpResponse(OK, "")
+      val response: HttpResponse = HttpResponse(OK, "")
 
       MockedHttpClient
         .get[HttpResponse](
-          url"$relationshipBaseUrl/agent/$arn/service/IR-SA/client/ni/$nino",
-          dummyHeaderCarrierConfig
+          url = url"$baseUrl/agent/$arn/service/IR-SA/client/ni/$nino",
+          config = dummyHeaderCarrierConfig
         )
         .returns(Future.successful(response))
 
-      val result = await(connector.getAgentClientRelationship(arn, nino))
+      val result: HttpResponse = await(connector.getAgentClientRelationship(arn, nino))
 
       result shouldBe response
     }

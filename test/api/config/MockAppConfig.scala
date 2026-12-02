@@ -34,6 +34,9 @@ trait MockAppConfig extends TestSuite with MockFactory {
     def hipDownstreamConfig: CallHandler[BasicAuthDownstreamConfig] =
       (() => mockAppConfig.hipDownstreamConfig: BasicAuthDownstreamConfig).expects()
 
+    // Agent Config
+    def agentClientRelationshipsBaseUrl: CallHandler0[String] = (() => mockAppConfig.agentClientRelationshipsBaseUrl: String).expects()
+
     // API Config
     def featureSwitchConfig: CallHandler0[Configuration]         = (() => mockAppConfig.featureSwitchConfig: Configuration).expects()
     def apiGatewayContext: CallHandler0[String]                  = (() => mockAppConfig.apiGatewayContext: String).expects()
@@ -41,6 +44,7 @@ trait MockAppConfig extends TestSuite with MockFactory {
     def controlledAccessEnabled: CallHandler[Boolean]            = (() => mockAppConfig.controlledAccessEnabled).expects()
     def endpointsEnabled(version: String): CallHandler[Boolean]  = (mockAppConfig.endpointsEnabled(_: String)).expects(version)
     def endpointsEnabled(version: Version): CallHandler[Boolean] = (mockAppConfig.endpointsEnabled: Version => Boolean).expects(version)
+    def additionalNinoValidationEnabled: CallHandler0[Boolean]   = (() => mockAppConfig.additionalNinoValidationEnabled).expects()
 
     def deprecationFor(version: Version): CallHandler[Validated[String, Deprecation]] =
       (mockAppConfig.deprecationFor(_: Version)).expects(version)

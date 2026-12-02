@@ -29,7 +29,7 @@ class CheckAgentClientRelationshipConnector @Inject() (http: HttpClientV2, appCo
 
   def getAgentClientRelationship(arn: String, nino: String)(implicit hc: HeaderCarrier, ec: ExecutionContext): Future[HttpResponse] = {
 
-    http.get(url"${appConfig.config.baseUrl("agent-client-relationships")}/agent/$arn/service/IR-SA/client/ni/$nino").execute[HttpResponse]
+    http.get(url"${appConfig.agentClientRelationshipsBaseUrl}/agent/$arn/service/IR-SA/client/ni/$nino").execute[HttpResponse]
   }
 
 }

@@ -84,30 +84,30 @@ class EnrolmentsAuthService @Inject() (val connector: AuthConnector, val appConf
       }
   }
 
-  private def agentDetails(mtdId: String, enrolments: Enrolments, agentType: String): Either[MtdError, UserDetails] = {
-    (for {
-      enrolment  <- enrolments.getEnrolment("HMRC-AS-AGENT")
-      identifier <- enrolment.getIdentifier("AgentReferenceNumber")
-    } yield UserDetails(mtdId, agentType, Some(identifier.value)))
+  private def agentDetails(mtdId: String, enrolments: Enrolments, agentType: String): Either[MtdError, UserDetails] =
+    EnrolmentsAuthService
+      .extractArn(enrolments)
+      .map(arn => UserDetails(mtdId, agentType, Some(arn)))
       .toRight {
         logger.warn("[EnrolmentsAuthService][authorised] No AgentReferenceNumber defined on agent enrolment.")
         InternalError
       }
-  }
 
 }
 
 object EnrolmentsAuthService {
 
   private[services] def authorisationEnabledPredicate(mtdId: String): Predicate =
-    (Individual and ConfidenceLevel.L200 and mtdEnrolmentPredicate(mtdId)) or
-      (Organisation and mtdEnrolmentPredicate(mtdId)) or
+    (Individual and ConfidenceLevel.L250 and mtdEnrolmentPredicate(mtdId)) or
+      (Organisation and ConfidenceLevel.L250 and mtdEnrolmentPredicate(mtdId)) or
       (Agent and Enrolment("HMRC-AS-AGENT"))
 
-  private[services] def additionalNinoAuthorisationPredicate: Predicate =
-    (Individual and ConfidenceLevel.L250) or
-      (Organisation and ConfidenceLevel.L250) or
-      (Agent and Enrolment("HMRC-AS-AGENT"))
+  private[services] def additionalNinoAuthorisationPredicate(authValidationEnabled: Boolean): Predicate =
+    if (authValidationEnabled) {
+      (Individual and ConfidenceLevel.L250) or (Organisation and ConfidenceLevel.L250) or (Agent and Enrolment("HMRC-AS-AGENT"))
+    } else {
+      Individual or Organisation or (Agent and Enrolment("HMRC-AS-AGENT"))
+    }
 
   private[services] def authorisationDisabledPredicate(mtdId: String): Predicate =
     mtdEnrolmentPredicate(mtdId) or (Agent and Enrolment("HMRC-AS-AGENT"))
@@ -123,5 +123,11 @@ object EnrolmentsAuthService {
       .withIdentifier("MTDITID", mtdId)
       .withDelegatedAuthRule("mtd-it-auth-supp")
   }
+
+  private[services] def extractArn(enrolments: Enrolments): Option[String] =
+    enrolments
+      .getEnrolment("HMRC-AS-AGENT")
+      .flatMap(_.getIdentifier("AgentReferenceNumber"))
+      .map(_.value)
 
 }
