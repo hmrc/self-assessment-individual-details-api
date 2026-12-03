@@ -41,6 +41,9 @@ class AppConfig @Inject() (val config: ServicesConfig, protected[config] val con
 
   def hipDownstreamConfig: BasicAuthDownstreamConfig = basicAuthDownstreamConfig("hip")
 
+  // Agent Config
+  def agentClientRelationshipsBaseUrl: String = config.baseUrl("agent-client-relationships")
+
   // API Config
   def apiGatewayContext: String                    = config.getString("api.gateway.context")
   def confidenceLevelConfig: ConfidenceLevelConfig = configuration.get[ConfidenceLevelConfig](s"api.confidence-level-check")
@@ -48,6 +51,8 @@ class AppConfig @Inject() (val config: ServicesConfig, protected[config] val con
   def apiStatus(version: Version): String = config.getString(s"api.$version.status")
 
   def controlledAccessEnabled: Boolean = config.getBoolean("api.controlled-access.enabled")
+
+  def additionalNinoValidationEnabled: Boolean = configuration.getOptional[Boolean]("feature-switch.additional-nino-validation").getOrElse(false)
 
   def featureSwitchConfig: Configuration = configuration.getOptional[Configuration](s"feature-switch").getOrElse(Configuration.empty)
 

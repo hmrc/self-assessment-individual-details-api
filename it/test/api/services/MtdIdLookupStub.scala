@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 HM Revenue & Customs
+ * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,12 +25,14 @@ object MtdIdLookupStub extends WireMockMethods {
 
   private def lookupUrl(nino: String): String = s"/mtd-identifier-lookup/nino/$nino"
 
+  private val queryParams: Map[String, String] = Map("notEnrolledFlag" -> "true")
+
   def ninoFound(nino: String): StubMapping =
-    when(method = GET, uri = lookupUrl(nino))
+    when(method = GET, uri = lookupUrl(nino), queryParams = queryParams)
       .thenReturn(status = OK, body = Json.obj("mtdbsa" -> "1234567890"))
 
   def error(nino: String, status: Int): StubMapping =
-    when(method = GET, uri = lookupUrl(nino))
+    when(method = GET, uri = lookupUrl(nino), queryParams = queryParams)
       .thenReturn(status, body = Json.obj())
 
 }

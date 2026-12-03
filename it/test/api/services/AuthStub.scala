@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 HM Revenue & Customs
+ * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -31,6 +31,12 @@ object AuthStub extends WireMockMethods {
 
   def authorisedWithAgentAffinityGroup(): StubMapping =
     authorisedWith(affinityGroup = "Agent")
+
+  def authorisedForAdditionalNinoCheckWithIndividual(nino: String): StubMapping =
+    authorisedWith(affinityGroup = "Individual", maybeNino = Some(nino), requestBody = additionalNinoRetrievalsRequestBody)
+
+  def authorisedForAdditionalNinoCheckWithAgent(): StubMapping =
+    authorisedWith(affinityGroup = "Agent", requestBody = additionalNinoRetrievalsRequestBody)
 
   def authorisedWithPrimaryAgentEnrolment(): StubMapping =
     when(method = POST, uri = authoriseUri)
@@ -73,21 +79,25 @@ object AuthStub extends WireMockMethods {
     when(method = POST, uri = authoriseUri)
       .thenReturn(status = UNAUTHORIZED, headers = Map("WWW-Authenticate" -> """MDTP detail="InsufficientEnrolments""""))
 
-  private def authorisedWith(affinityGroup: String): StubMapping =
+  private def authorisedWith(affinityGroup: String,
+                             maybeNino: Option[String] = None,
+                             requestBody: JsValue = initialRetrievalsRequestBody): StubMapping =
     when(method = POST, uri = authoriseUri)
-      .withRequestBody(initialRetrievalsRequestBody)
+      .withRequestBody(requestBody)
       .thenReturn(
         status = OK,
         body = successfulAuthResponse(
           affinityGroup = affinityGroup,
-          enrolments = initialAgentEnrolmentResponse
-        ))
+          enrolments = initialAgentEnrolmentResponse,
+          maybeNino = maybeNino
+        )
+      )
 
-  private def successfulAuthResponse(affinityGroup: String, enrolments: Seq[JsObject]): JsObject =
+  private def successfulAuthResponse(affinityGroup: String, enrolments: Seq[JsObject], maybeNino: Option[String]): JsObject =
     Json.obj(
       "affinityGroup"        -> affinityGroup,
       "authorisedEnrolments" -> enrolments
-    )
+    ) ++ maybeNino.fold(JsObject.empty)(nino => Json.obj("nino" -> nino))
 
   private def followUpAgentEnrolmentsRequest(enrolment: Enrolment): JsValue = {
     JsObject(
@@ -96,6 +106,11 @@ object AuthStub extends WireMockMethods {
         "retrieve"  -> JsArray.empty
       ))
   }
+
+  private val additionalNinoRetrievalsRequestBody: JsValue = Json.obj(
+    "authorise" -> JsArray(List(EnrolmentsAuthService.additionalNinoAuthorisationPredicate(true).toJson)),
+    "retrieve"  -> Json.arr("affinityGroup", "authorisedEnrolments", "nino")
+  )
 
   private val initialAgentEnrolmentResponse = List(
     Json.obj(
@@ -123,7 +138,7 @@ object AuthStub extends WireMockMethods {
                  |		                "affinityGroup": "Individual"
                  |		            },
                  |		            {
-                 |		                "confidenceLevel": 200
+                 |		                "confidenceLevel": 250
                  |		            },
                  |		            {
                  |		                "identifiers":
@@ -142,6 +157,9 @@ object AuthStub extends WireMockMethods {
                  |		            {
                  |		                "affinityGroup": "Organisation"
                  |		            },
+                 |                {
+                 | 		                "confidenceLevel": 250
+                 | 		            },
                  |		            {
                  |		                "identifiers":
                  |		                [

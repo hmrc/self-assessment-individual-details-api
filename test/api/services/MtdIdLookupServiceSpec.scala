@@ -16,21 +16,22 @@
 
 package api.services
 
+import api.config.MockAppConfig
 import api.connectors.{MockMtdIdLookupConnector, MtdIdLookupConnector}
 import api.models.errors.*
 import api.services.MtdIdLookupService.Outcome
 
 import scala.concurrent.Future
 
-class MtdIdLookupServiceSpec extends ServiceSpec {
+class MtdIdLookupServiceSpec extends ServiceSpec with MockAppConfig with MockNinoAuthService {
 
   val nino = "AA123456A"
 
   trait Test extends MockMtdIdLookupConnector {
-    lazy val target = new MtdIdLookupService(mockMtdIdLookupConnector)
+    lazy val target = new MtdIdLookupService(mockMtdIdLookupConnector, mockAppConfig, mockNinoAuthService)
   }
 
-  "calling .getMtdId" when {
+  "calling .lookup" when {
 
     "an mtdId is found for the NINO" should {
       "return the mtdId" in new Test {
@@ -70,11 +71,45 @@ class MtdIdLookupServiceSpec extends ServiceSpec {
     }
 
     "the downstream service returns a 422 status error" should {
-      "return ClientNotEnrolledError" in new Test {
-        MockedMtdIdLookupConnector.lookup(nino) returns Future.successful(Left(MtdIdLookupConnector.Error(UNPROCESSABLE_ENTITY)))
-        val result: Outcome = await(target.lookup(nino))
+      "return ClientNotEnrolledError" when {
+        "additionalNinoValidationEnabled is disabled" in new Test {
+          MockedMtdIdLookupConnector.lookup(nino) returns Future.successful(Left(MtdIdLookupConnector.Error(UNPROCESSABLE_ENTITY)))
+          MockedAppConfig.additionalNinoValidationEnabled returns false
+          val result: Outcome = await(target.lookup(nino))
 
-        result shouldBe Left(ClientNotEnrolledError)
+          result shouldBe Left(ClientNotEnrolledError)
+        }
+
+        "additionalNinoValidationEnabled is enabled and the NINO is authorised" in new Test {
+          MockedMtdIdLookupConnector.lookup(nino) returns Future.successful(Left(MtdIdLookupConnector.Error(UNPROCESSABLE_ENTITY)))
+          MockedAppConfig.additionalNinoValidationEnabled returns true
+          MockedNinoAuthService.checkAuthorisedNino(nino) returns Future.successful(ClientNotEnrolledError)
+          val result: Outcome = await(target.lookup(nino))
+
+          result shouldBe Left(ClientNotEnrolledError)
+        }
+      }
+
+      "return ClientOrAgentNotAuthorisedError" when {
+        "additionalNinoValidationEnabled is enabled and the NINO is not authorised" in new Test {
+          MockedMtdIdLookupConnector.lookup(nino) returns Future.successful(Left(MtdIdLookupConnector.Error(UNPROCESSABLE_ENTITY)))
+          MockedAppConfig.additionalNinoValidationEnabled returns true
+          MockedNinoAuthService.checkAuthorisedNino(nino) returns Future.successful(ClientOrAgentNotAuthorisedError)
+          val result: Outcome = await(target.lookup(nino))
+
+          result shouldBe Left(ClientOrAgentNotAuthorisedError)
+        }
+      }
+
+      "return InternalError" when {
+        "additionalNinoValidationEnabled is enabled and the NinoAuthService returns InternalError" in new Test {
+          MockedMtdIdLookupConnector.lookup(nino) returns Future.successful(Left(MtdIdLookupConnector.Error(UNPROCESSABLE_ENTITY)))
+          MockedAppConfig.additionalNinoValidationEnabled returns true
+          MockedNinoAuthService.checkAuthorisedNino(nino) returns Future.successful(InternalError)
+          val result: Outcome = await(target.lookup(nino))
+
+          result shouldBe Left(InternalError)
+        }
       }
     }
 
