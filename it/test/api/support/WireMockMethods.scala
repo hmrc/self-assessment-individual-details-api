@@ -77,6 +77,11 @@ trait WireMockMethods {
     def thenReturn(status: Int, headers: Map[String, String] = Map.empty): StubMapping =
       thenReturnInternal(status, headers, None)
 
+    def thenReturn[T](status: Int, headers: Map[String, String], body: T)(implicit writes: Writes[T]): StubMapping = {
+      val stringBody = writes.writes(body).toString()
+      thenReturnInternal(status, headers, Some(stringBody))
+    }
+
     private def thenReturnInternal(
         status: Int,
         headers: Map[String, String],

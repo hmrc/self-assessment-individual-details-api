@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 HM Revenue & Customs
+ * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,8 +25,8 @@ import api.models.errors.{ErrorWrapper, InternalError, MtdError, NinoFormatError
 import api.models.outcomes.ResponseWrapper
 import api.routing.{Version, Version3}
 import api.services.{MockAuditService, ServiceOutcome}
-import api.utils.{MockIdGenerator, UnitSpec}
 import api.utils.DateUtils.longDateTimestampGmt
+import api.utils.{MockIdGenerator, UnitSpec}
 import cats.data.Validated
 import cats.data.Validated.{Invalid, Valid}
 import cats.implicits.catsSyntaxValidatedId
@@ -65,8 +65,7 @@ class RequestHandlerSpec
 
   private val versionHeader = HeaderNames.ACCEPT -> "application/vnd.hmrc.3.0+json"
 
-  implicit val hc: HeaderCarrier   = HeaderCarrier()
-  implicit val ctx: RequestContext = RequestContext.from(mockIdGenerator, endpointLogContext)
+  implicit val hc: HeaderCarrier = HeaderCarrier()
 
   private val userDetails = UserDetails("mtdId", "Individual", Some("agentReferenceNumber"))
 
@@ -74,6 +73,8 @@ class RequestHandlerSpec
     val fakeRequest: FakeRequest[AnyContentAsEmpty.type] = FakeRequest().withHeaders(versionHeader)
     UserRequest[AnyContent](userDetails, fakeRequest)
   }
+
+  implicit val ctx: RequestContext = RequestContext.from(mockIdGenerator, endpointLogContext)
 
   implicit val appConfig: AppConfig = mockAppConfig
   private val mockService           = mock[DummyService]
