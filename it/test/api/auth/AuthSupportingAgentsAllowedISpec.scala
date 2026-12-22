@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 HM Revenue & Customs
+ * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -59,6 +59,8 @@ abstract class AuthSupportingAgentsAllowedISpec extends IntegrationBaseSpec {
 
   protected val nino = "AA123456A"
 
+  private val downstreamCorrelationId = "a1e8057e-fbbc-47a8-a8b4-78d9f015c253"
+
   "Calling an endpoint that allows supporting agents" when {
     "the client is the primary agent" should {
       "return a success response" in new Test {
@@ -71,11 +73,12 @@ abstract class AuthSupportingAgentsAllowedISpec extends IntegrationBaseSpec {
 
           DownstreamStub
             .when(downstreamHttpMethod, downstreamUri, downstreamQueryParams)
-            .thenReturn(downstreamSuccessStatus, maybeDownstreamResponseJson)
+            .thenReturn(downstreamSuccessStatus, Map("CorrelationId" -> downstreamCorrelationId), maybeDownstreamResponseJson)
         }
 
         val response: WSResponse = sendMtdRequest(request)
         response.status shouldBe expectedMtdSuccessStatus
+        assertStandardApiHeaders(response) shouldBe downstreamCorrelationId
       }
     }
 
@@ -91,11 +94,12 @@ abstract class AuthSupportingAgentsAllowedISpec extends IntegrationBaseSpec {
 
           DownstreamStub
             .when(downstreamHttpMethod, downstreamUri, downstreamQueryParams)
-            .thenReturn(downstreamSuccessStatus, maybeDownstreamResponseJson)
+            .thenReturn(downstreamSuccessStatus, Map("CorrelationId" -> downstreamCorrelationId), maybeDownstreamResponseJson)
         }
 
         val response: WSResponse = sendMtdRequest(request)
         response.status shouldBe expectedMtdSuccessStatus
+        assertStandardApiHeaders(response) shouldBe downstreamCorrelationId
       }
     }
   }
